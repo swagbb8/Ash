@@ -1,0 +1,19 @@
+name: SMASH offline regression
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 * * * *'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test offline queue
+        run: |
+          python -c 'from pathlib import Path; Path("fixture.txt").write_text("\n\n".join(f"SMASH NML/Nova task {i:05d}: Test fictional integer encoding fixture {i}" for i in range(1,10001)))'
+          python smash/worker.py --import-file fixture.txt --limit 5000
+          python smash/worker.py --import-file fixture.txt --limit 10000
+          python -c 'import sqlite3; db=sqlite3.connect("queue.sqlite"); assert db.execute("SELECT count(*),count(result) FROM jobs").fetchone()==(10000,10000)'
